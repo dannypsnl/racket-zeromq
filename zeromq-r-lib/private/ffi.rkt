@@ -4,7 +4,10 @@
          ffi/unsafe/alloc
          ffi/unsafe/define
          ffi/unsafe/port
-         ffi/winapi)
+         ffi/winapi
+         racket/string
+         racket/port
+         racket/system)
 (provide (protect-out (except-out (all-defined-out) zmq-load-fail-reason))
          zmq-load-fail-reason)
 
@@ -34,12 +37,19 @@
 
 (define zmq-load-fail-reason #f)
 
+(define (get-zmq-lib-dir)
+ (define path (find-executable-path "pkg-config"))
+ (if path
+   (list (string-trim (with-output-to-string
+                         (lambda () (system* path "--variable=libdir" "libzmq")))))
+   '()))
 (define zmq-lib
   (with-handlers ([exn:fail?
                    (lambda (x)
                      (set! zmq-load-fail-reason (exn-message x))
                      #f)])
-    (ffi-lib "libzmq" '("5" #f))))
+    (ffi-lib "libzmq" '("5" #f)
+             #:get-lib-dirs get-zmq-lib-dir)))
 
 (define-ffi-definer define-zmq zmq-lib
   #:default-make-fail make-not-available)
